@@ -1,0 +1,526 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleKey {
+  ADMINISTRATOR
+  EDITOR
+  CONTRIBUTOR
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  TRASHED
+}
+
+enum AppType {
+  APP
+  GAME
+}
+
+enum SectionType {
+  HERO
+  FEATURED
+  CATEGORIES
+  TRENDING_APPS
+  TRENDING_GAMES
+  EDITORS_CHOICE
+  LATEST_APPS
+  LATEST_GAMES
+  UPDATED_APPS
+  UPDATED_GAMES
+  UPCOMING
+  RECOMMENDED
+  BLOG
+  SERVICES
+  NEWSLETTER
+  ADVERTISEMENT
+}
+
+enum DownloadKind {
+  HOSTED
+  EXTERNAL
+}
+
+enum ScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+  ERROR
+  NOT_APPLICABLE
+}
+
+enum DownloadOutcome {
+  STARTED
+  FAILED
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SubmissionStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+model User {
+  id             String         @id @default(cuid())
+  email          String         @unique
+  name           String
+  passwordHash   String
+  sessionVersion Int            @default(0)
+  active         Boolean        @default(true)
+  roleId         String
+  role           Role           @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  posts          Post[]
+  revisions      PostRevision[]
+  media          Media[]
+  auditLogs      AuditLog[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([roleId, active])
+}
+
+model Role {
+  id          String       @id @default(cuid())
+  key         RoleKey      @unique
+  title       String
+  permissions Permission[]
+  users       User[]
+}
+
+model Permission {
+  id    String @id @default(cuid())
+  key   String @unique
+  title String
+  roles Role[]
+}
+
+model Post {
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  title            String
+  excerpt          String         @default("")
+  content          String         @default("") @db.Text
+  status           ContentStatus  @default(DRAFT)
+  publishedAt      DateTime?
+  previewToken     String         @unique @default(uuid())
+  featuredImageUrl String         @default("")
+  authorId         String?
+  byline           String         @default("")
+  author           User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  app              App?
+  seo              SeoMetadata?
+  revisions        PostRevision[]
+  tags             Tag[]
+  comments         Comment[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([authorId, status])
+}
+
+model App {
+  id                     String          @id @default(cuid())
+  postId                 String          @unique
+  post                   Post            @relation(fields: [postId], references: [id], onDelete: Cascade)
+  name                   String
+  packageName            String?         @unique
+  type                   AppType
+  developer              String          @default("")
+  publisher              String          @default("")
+  categoryId             String?
+  category               Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  androidRequirements    String          @default("")
+  minAndroidApi          Int?
+  releaseDate            DateTime?
+  releaseUpdatedAt       DateTime?
+  iconUrl                String          @default("")
+  screenshots            String[]        @default([])
+  features               String[]        @default([])
+  installation           String          @default("") @db.Text
+  changelog              String          @default("") @db.Text
+  faqs                   Json            @default("[]")
+  officialUrl            String          @default("")
+  sourceUrl              String          @default("")
+  license                String          @default("")
+  authorizationNote      String          @default("") @db.Text
+  distributionVerifiedAt DateTime?
+  featured               Boolean         @default(false)
+  editorsChoice          Boolean         @default(false)
+  recommended            Boolean         @default(false)
+  upcoming               Boolean         @default(false)
+  downloadCount          Int             @default(0)
+  versions               AppVersion[]
+  reviews                Review[]
+  downloadEvents         DownloadEvent[]
+  relatedApps            App[]           @relation("RelatedApps")
+  relatedTo              App[]           @relation("RelatedApps")
+
+  @@index([type, name])
+  @@index([type, releaseUpdatedAt])
+  @@index([type, downloadCount])
+  @@index([categoryId, type, name])
+  @@index([minAndroidApi])
+}
+
+model AppVersion {
+  id                  String         @id @default(cuid())
+  appId               String
+  app                 App            @relation(fields: [appId], references: [id], onDelete: Cascade)
+  version             String
+  sizeBytes           BigInt?
+  minAndroidApi       Int?
+  androidRequirements String         @default("")
+  releasedAt          DateTime       @default(now())
+  changelog           String         @default("") @db.Text
+  downloads           DownloadFile[]
+
+  @@unique([appId, version])
+  @@index([appId, releasedAt])
+}
+
+model DownloadFile {
+  id                     String          @id @default(cuid())
+  versionId              String
+  version                AppVersion      @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  kind                   DownloadKind
+  objectKey              String?         @unique
+  externalUrl            String?
+  fileName               String
+  contentType            String          @default("application/vnd.android.package-archive")
+  sizeBytes              Int?
+  sha256                 String?
+  scanStatus             ScanStatus      @default(PENDING)
+  distributionVerifiedAt DateTime?
+  authorizationEvidence  String          @default("") @db.Text
+  isActive               Boolean         @default(false)
+  createdAt              DateTime        @default(now())
+  scannedAt              DateTime?
+  events                 DownloadEvent[]
+
+  @@index([versionId, isActive])
+  @@index([scanStatus, createdAt])
+}
+
+model PostRevision {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  snapshot  Json
+  createdAt DateTime @default(now())
+
+  @@index([postId, createdAt])
+}
+
+model Page {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  excerpt     String        @default("")
+  content     String        @default("") @db.Text
+  faqs        Json          @default("[]")
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  seo         SeoMetadata?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+model Service {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  excerpt     String        @default("")
+  content     String        @default("") @db.Text
+  faqs        Json          @default("[]")
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  seo         SeoMetadata?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+model Category {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  name        String
+  type        AppType
+  description String       @default("")
+  icon        String       @default("")
+  color       String       @default("")
+  seo         SeoMetadata?
+  apps        App[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([type, name])
+}
+
+model Tag {
+  id    String @id @default(cuid())
+  name  String
+  slug  String @unique
+  posts Post[]
+}
+
+model Media {
+  id           String   @id @default(cuid())
+  key          String?  @unique
+  url          String
+  fileName     String
+  contentType  String
+  sizeBytes    Int      @default(0)
+  alt          String   @default("")
+  width        Int?
+  height       Int?
+  uploadedById String?
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Comment {
+  id        String           @id @default(cuid())
+  postId    String
+  post      Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  name      String
+  email     String
+  body      String           @db.Text
+  status    ModerationStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+
+  @@index([postId, status, createdAt])
+  @@index([status, createdAt])
+}
+
+model Review {
+  id        String           @id @default(cuid())
+  appId     String
+  app       App              @relation(fields: [appId], references: [id], onDelete: Cascade)
+  name      String
+  email     String
+  rating    Int
+  body      String           @db.Text
+  status    ModerationStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+
+  @@index([appId, status, createdAt])
+  @@index([status, createdAt])
+}
+
+model SeoMetadata {
+  id                  String    @id @default(cuid())
+  postId              String?   @unique
+  post                Post?     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  pageId              String?   @unique
+  page                Page?     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  serviceId           String?   @unique
+  service             Service?  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  categoryId          String?   @unique
+  category            Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  title               String    @default("")
+  description         String    @default("")
+  focusKeyword        String    @default("")
+  secondaryKeywords   String[]  @default([])
+  canonicalUrl        String    @default("")
+  robots              String    @default("index,follow")
+  ogTitle             String    @default("")
+  ogDescription       String    @default("")
+  ogImageUrl          String    @default("")
+  structuredData      Json      @default("{}")
+  breadcrumbTitle     String    @default("")
+  searchIntentChecked Boolean   @default(false)
+
+  @@index([title])
+  @@index([description])
+}
+
+model Redirect {
+  id         String   @id @default(cuid())
+  sourcePath String   @unique
+  targetPath String
+  statusCode Int      @default(301)
+  enabled    Boolean  @default(true)
+  hits       Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model HomepageSection {
+  id          String      @id @default(cuid())
+  type        SectionType @unique
+  title       String
+  description String      @default("")
+  enabled     Boolean     @default(true)
+  position    Int         @default(0)
+  limit       Int         @default(6)
+  settings    Json        @default("{}")
+  updatedAt   DateTime    @updatedAt
+
+  @@index([enabled, position])
+}
+
+model NavigationMenu {
+  id    String           @id @default(cuid())
+  key   String           @unique
+  title String
+  items NavigationItem[]
+}
+
+model NavigationItem {
+  id       String           @id @default(cuid())
+  menuId   String
+  menu     NavigationMenu   @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parentId String?
+  parent   NavigationItem?  @relation("NavigationTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children NavigationItem[] @relation("NavigationTree")
+  title    String
+  url      String
+  position Int              @default(0)
+
+  @@index([menuId, parentId, position])
+}
+
+model Advertisement {
+  id        String   @id @default(cuid())
+  name      String
+  placement String
+  title     String   @default("")
+  url       String   @default("")
+  imageUrl  String   @default("")
+  enabled   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([placement, enabled])
+}
+
+model ContactSubmission {
+  id         String           @id @default(cuid())
+  name       String
+  email      String
+  subject    String
+  message    String           @db.Text
+  sourcePath String           @default("")
+  status     SubmissionStatus @default(NEW)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model AppRequest {
+  id          String           @id @default(cuid())
+  name        String
+  email       String
+  appName     String
+  officialUrl String           @default("")
+  reason      String           @db.Text
+  status      SubmissionStatus @default(NEW)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model IssueReport {
+  id        String           @id @default(cuid())
+  name      String
+  email     String
+  url       String
+  reason    String
+  details   String           @db.Text
+  status    SubmissionStatus @default(NEW)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model NewsletterSubscription {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  unsubscribeToken String    @unique @default(uuid())
+  subscribedAt     DateTime  @default(now())
+  unsubscribedAt   DateTime?
+
+  @@index([unsubscribedAt, subscribedAt])
+}
+
+model DownloadEvent {
+  id             String          @id @default(cuid())
+  appId          String?
+  app            App?            @relation(fields: [appId], references: [id], onDelete: SetNull)
+  downloadFileId String?
+  downloadFile   DownloadFile?   @relation(fields: [downloadFileId], references: [id], onDelete: SetNull)
+  outcome        DownloadOutcome
+  path           String?
+  country        String?
+  referrer       String?
+  createdAt      DateTime        @default(now())
+
+  @@index([appId, createdAt])
+  @@index([downloadFileId, createdAt])
+  @@index([outcome, createdAt])
+}
+
+model NotFoundEvent {
+  id          String   @id @default(cuid())
+  path        String   @unique
+  hits        Int      @default(1)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@index([lastSeenAt])
+}
+
+model TrafficDaily {
+  day   DateTime @db.Date
+  path  String   @db.VarChar(180)
+  views Int      @default(1)
+
+  @@id([day, path])
+  @@index([path, day])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  details   Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([entity, entityId, createdAt])
+  @@index([createdAt])
+}

@@ -1,0 +1,41 @@
+# Default rules for crawlers
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+Allow: /wp-admin/admin-ajax.php
+Disallow: /wp-admin/
+Disallow: /tmp/
+Disallow: /?s=
+Disallow: /search/
+
+# Google Search and AdSense crawlers
+User-agent: Googlebot
+User-agent: Google-Extended
+User-agent: Mediapartners-Google
+User-agent: AdsBot-Google
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+Allow: /wp-admin/admin-ajax.php
+Disallow: /wp-admin/
+Disallow: /tmp/
+Disallow: /?s=
+Disallow: /search/
+
+# AI search and citation crawlers
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: Bingbot
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+Disallow: /wp-admin/
+Disallow: /tmp/
+
+Sitemap: https://menupricescenter.com/sitemap_index.xml
