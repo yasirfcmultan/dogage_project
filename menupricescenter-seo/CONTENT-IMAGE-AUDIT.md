@@ -24,7 +24,7 @@ The site has a strong searchable content model. Restaurant + city + branch pages
 
 ## Image audit
 
-### Technical findingsss
+### Technical findings
 
 - Homepage image count is high because the ticker, latest posts, city sections and repeated recommendation modules all load thumbnails. This creates visual repetition and extra image requests.
 - The Lahore archive sample had 38 images with alt attributes. The McDonald's and Manderin article samples each had 4 empty-alt thumbnail images in related-post/recommendation modules.
